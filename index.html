@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DJI SRT → Goggles OSD Converter</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #171a21;
+      --border: #262b36;
+      --text: #e6e9ef;
+      --muted: #939bb0;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --ok: #10b981;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 24px 20px 48px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 2px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 18px;
+      align-items: start;
+    }
+    @media (max-width: 880px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 10px;
+      padding: 20px 14px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      margin-bottom: 12px;
+    }
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(59, 130, 246, 0.08);
+    }
+    .dropzone strong { display: block; font-size: 14px; margin-bottom: 4px; }
+    .dropzone span { font-size: 12px; color: var(--muted); }
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+    button:hover:not(:disabled) { background: var(--accent-hover); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.secondary {
+      background: #232834;
+      color: var(--text);
+    }
+    button.secondary:hover:not(:disabled) { background: #2d3444; }
+    .field {
+      margin-bottom: 12px;
+    }
+    .field label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .field-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    select, input[type="number"], input[type="text"] {
+      width: 100%;
+      background: #0f1218;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 7px;
+      padding: 7px 9px;
+      font-size: 13px;
+    }
+    input[type="checkbox"] {
+      accent-color: var(--accent);
+    }
+    .checkbox-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      margin-bottom: 10px;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .stat {
+      background: #11141b;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .stat .k { font-size: 11px; color: var(--muted); }
+    .stat .v { font-size: 15px; font-weight: 700; margin-top: 2px; }
+    .preview-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background-color: #1c2029;
+      background-image:
+        linear-gradient(45deg, #252a36 25%, transparent 25%),
+        linear-gradient(-45deg, #252a36 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #252a36 75%),
+        linear-gradient(-45deg, transparent 75%, #252a36 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .preview-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+    .preview-placeholder {
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+      padding: 20px;
+    }
+    .scrubber {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .scrubber input[type="range"] {
+      flex: 1;
+      accent-color: var(--accent);
+    }
+    .scrubber span {
+      font-size: 12px;
+      color: var(--muted);
+      min-width: 72px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .progress-box {
+      margin-top: 14px;
+      display: none;
+    }
+    .progress-bar {
+      height: 8px;
+      background: #0f1218;
+      border-radius: 99px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.15s;
+    }
+    .progress-text {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .status-msg {
+      margin-top: 10px;
+      font-size: 13px;
+    }
+    .status-msg.err { color: var(--err); }
+    .status-msg.ok { color: var(--ok); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>DJI SRT → Goggles OSD Converter</h1>
+        <div class="subtitle">Generates a transparent MP4/MOV/WebM overlay with Altitude (H), Distance (D), calculated Speed &amp; Battery</div>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card">
+        <h2>1. Input &amp; Settings</h2>
+        <div class="dropzone" id="dropzone">
+          <strong id="fileLabel">Drop DJI .SRT file here</strong>
+          <span>or click to browse</span>
+          <input type="file" id="fileInput" accept=".srt,.txt" hidden />
+        </div>
+        <div class="btn-row">
+          <button type="button" class="secondary" id="sampleBtn" style="flex:1">Load Sample SRT</button>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label>Resolution</label>
+            <select id="resolution">
+              <option value="1920x1080" selected>1920 × 1080 (1080p)</option>
+              <option value="3840x2160">3840 × 2160 (4K)</option>
+              <option value="1280x720">1280 × 720 (720p)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Frame Rate</label>
+            <select id="fps">
+              <option value="24">24 fps</option>
+              <option value="30" selected>30 fps</option>
+              <option value="60">60 fps</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Output Format</label>
+          <select id="format">
+            <option value="mp4_rgba" selected>Transparent MP4 (RGBA / PNG)</option>
+            <option value="mov_prores">Transparent MOV (ProRes 4444)</option>
+            <option value="webm_vp9">Transparent WebM (VP9 Alpha)</option>
+            <option value="mp4_black">Standard MP4 (Black BG for Screen Blend)</option>
+          </select>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label>Flight Mode Badge</label>
+            <select id="flightMode">
+              <option value="M" selected>M (Manual)</option>
+              <option value="S">S (Sport)</option>
+              <option value="N">N (Normal)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Speed Unit</label>
+            <select id="speedUnit">
+              <option value="km/h" selected>km/h</option>
+              <option value="m/s">m/s</option>
+              <option value="mph">mph</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label>OSD Scale</label>
+            <input type="number" id="scale" value="1.0" min="0.4" max="2.5" step="0.1" />
+          </div>
+          <div class="field">
+            <label>Speed Smoothing (s)</label>
+            <input type="number" id="smoothing" value="0.5" min="0.1" max="3.0" step="0.1" />
+          </div>
+        </div>
+
+        <label class="checkbox-label">
+          <input type="checkbox" id="showBattery" checked />
+          Show Drone Battery Icon
+        </label>
+        <div class="field-row" id="batteryFallbackRow">
+          <div class="field">
+            <label>Start Battery % (if not in SRT)</label>
+            <input type="number" id="batStart" value="87" min="0" max="100" />
+          </div>
+          <div class="field">
+            <label>End Battery %</label>
+            <input type="number" id="batEnd" value="78" min="0" max="100" />
+          </div>
+        </div>
+
+        <button id="exportBtn" disabled style="width:100%; margin-top: 4px;">Export Transparent Video</button>
+
+        <div class="progress-box" id="progressBox">
+          <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+          <div class="progress-text">
+            <span id="progressLabel">Rendering...</span>
+            <span id="progressPct">0%</span>
+          </div>
+        </div>
+        <div class="status-msg" id="statusMsg"></div>
+      </div>
+
+      <div class="card">
+        <h2>2. Live Transparent OSD Preview</h2>
+        <div class="stats">
+          <div class="stat"><div class="k">Duration</div><div class="v" id="statDur">—</div></div>
+          <div class="stat"><div class="k">Max Alt (H)</div><div class="v" id="statAlt">—</div></div>
+          <div class="stat"><div class="k">Max Dist (D)</div><div class="v" id="statDist">—</div></div>
+          <div class="stat"><div class="k">Max Speed</div><div class="v" id="statSpd">—</div></div>
+        </div>
+
+        <div class="preview-wrap" id="previewWrap">
+          <div class="preview-placeholder" id="previewPlaceholder">
+            Load a DJI .SRT file (or click "Load Sample SRT") to preview the transparent OSD overlay.
+          </div>
+          <img id="previewImg" style="display:none;" alt="OSD Preview" />
+        </div>
+
+        <div class="scrubber">
+          <input type="range" id="timeSlider" min="0" max="10" step="0.1" value="0" disabled />
+          <span id="timeLabel">0.0s</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentSrt = "";
+    let currentFilename = "dji_flight.srt";
+    let durationSec = 0;
+    let previewTimer = null;
+
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const fileLabel = document.getElementById("fileLabel");
+    const sampleBtn = document.getElementById("sampleBtn");
+    const exportBtn = document.getElementById("exportBtn");
+    const timeSlider = document.getElementById("timeSlider");
+    const timeLabel = document.getElementById("timeLabel");
+    const previewImg = document.getElementById("previewImg");
+    const previewPlaceholder = document.getElementById("previewPlaceholder");
+    const statusMsg = document.getElementById("statusMsg");
+    const progressBox = document.getElementById("progressBox");
+    const progressFill = document.getElementById("progressFill");
+    const progressLabel = document.getElementById("progressLabel");
+    const progressPct = document.getElementById("progressPct");
+
+    function getParams() {
+      const [w, h] = document.getElementById("resolution").value.split("x").map(Number);
+      return {
+        srt: currentSrt,
+        filename: currentFilename,
+        width: w,
+        height: h,
+        fps: Number(document.getElementById("fps").value),
+        format: document.getElementById("format").value,
+        flight_mode: document.getElementById("flightMode").value,
+        speed_unit: document.getElementById("speedUnit").value,
+        scale: Number(document.getElementById("scale").value),
+        smoothing: Number(document.getElementById("smoothing").value),
+        show_battery: document.getElementById("showBattery").checked,
+        battery_start: document.getElementById("batStart").value,
+        battery_end: document.getElementById("batEnd").value,
+        time_sec: Number(timeSlider.value),
+      };
+    }
+
+    async function loadSrtText(text, name) {
+      currentSrt = text;
+      currentFilename = name || "dji_flight.srt";
+      fileLabel.textContent = currentFilename;
+      statusMsg.textContent = "";
+      statusMsg.className = "status-msg";
+
+      const res = await fetch("/api/parse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ srt: currentSrt, smoothing: Number(document.getElementById("smoothing").value) }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        statusMsg.textContent = data.error || "Failed to parse SRT";
+        statusMsg.className = "status-msg err";
+        exportBtn.disabled = true;
+        return;
+      }
+
+      durationSec = data.duration_sec;
+      document.getElementById("statDur").textContent = `${data.duration_sec.toFixed(1)}s`;
+      document.getElementById("statAlt").textContent = `${data.max_alt_m.toFixed(1)}m`;
+      document.getElementById("statDist").textContent = `${data.max_dist_m.toFixed(0)}m`;
+      document.getElementById("statSpd").textContent = `${data.max_speed_kmh.toFixed(1)} km/h`;
+
+      timeSlider.max = Math.max(0.1, durationSec);
+      timeSlider.value = Math.min(durationSec * 0.5, durationSec).toFixed(1);
+      timeSlider.disabled = false;
+      timeLabel.textContent = `${Number(timeSlider.value).toFixed(1)}s`;
+      exportBtn.disabled = false;
+
+      await updatePreview();
+    }
+
+    async function updatePreview() {
+      if (!currentSrt) return;
+      const res = await fetch("/api/preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(getParams()),
+      });
+      if (!res.ok) return;
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      previewImg.onload = () => URL.revokeObjectURL(url);
+      previewImg.src = url;
+      previewImg.style.display = "block";
+      previewPlaceholder.style.display = "none";
+    }
+
+    function schedulePreview() {
+      clearTimeout(previewTimer);
+      previewTimer = setTimeout(updatePreview, 120);
+    }
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.classList.add("dragover"); });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      const file = e.dataTransfer.files[0];
+      if (file) file.text().then((t) => loadSrtText(t, file.name));
+    });
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files[0];
+      if (file) file.text().then((t) => loadSrtText(t, file.name));
+    });
+
+    timeSlider.addEventListener("input", () => {
+      timeLabel.textContent = `${Number(timeSlider.value).toFixed(1)}s`;
+      schedulePreview();
+    });
+
+    ["resolution", "fps", "flightMode", "speedUnit", "scale", "smoothing", "showBattery", "batStart", "batEnd"].forEach((id) => {
+      document.getElementById(id).addEventListener("change", schedulePreview);
+    });
+
+    sampleBtn.addEventListener("click", () => {
+      // Generate a realistic 8-second DJI O3/Avata style SRT sample
+      const lines = [];
+      let lat = 37.566500;
+      let lon = 126.978000;
+      let alt = 1.2;
+      for (let i = 0; i < 80; i++) {
+        const t0 = i * 0.1;
+        const t1 = (i + 1) * 0.1;
+        const fmt = (sec) => {
+          const s = Math.floor(sec);
+          const ms = Math.round((sec - s) * 1000);
+          return `00:00:${String(s).padStart(2, "0")},${String(ms).padStart(3, "0")}`;
+        };
+        lat += 0.0000105;
+        lon += 0.0000045;
+        alt += 0.18;
+        lines.push(
+          `${i + 1}\n${fmt(t0)} --> ${fmt(t1)}\n<font size="28">FrameCnt: ${i + 1}, DiffTime: 100ms\n[iso: 100] [shutter: 1/120.0] [latitude: ${lat.toFixed(6)}] [longitude: ${lon.toFixed(6)}] [rel_alt: ${alt.toFixed(3)} abs_alt: ${(40 + alt).toFixed(3)}] </font>\n`
+        );
+      }
+      loadSrtText(lines.join("\n"), "sample_dji_flight.srt");
+    });
+
+    exportBtn.addEventListener("click", async () => {
+      exportBtn.disabled = true;
+      statusMsg.textContent = "";
+      statusMsg.className = "status-msg";
+      progressBox.style.display = "block";
+      progressFill.style.width = "0%";
+      progressPct.textContent = "0%";
+      progressLabel.textContent = "Starting FFmpeg render...";
+
+      const res = await fetch("/api/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(getParams()),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        statusMsg.textContent = data.error || "Export failed";
+        statusMsg.className = "status-msg err";
+        exportBtn.disabled = false;
+        return;
+      }
+
+      const jobId = data.job_id;
+      const poll = setInterval(async () => {
+        const pr = await fetch(`/api/progress?job_id=${encodeURIComponent(jobId)}`);
+        const pj = await pr.json();
+        const pct = pj.total ? Math.round((pj.current / pj.total) * 100) : 0;
+        progressFill.style.width = `${pct}%`;
+        progressPct.textContent = `${pct}%`;
+        progressLabel.textContent = `Rendering frame ${pj.current} / ${pj.total}...`;
+
+        if (pj.status === "done") {
+          clearInterval(poll);
+          exportBtn.disabled = false;
+          progressLabel.textContent = "Complete!";
+          statusMsg.innerHTML = `Rendered successfully! <a href="/api/download?job_id=${encodeURIComponent(jobId)}" style="color:#60a5fa;font-weight:600;">Download ${pj.filename}</a>`;
+          statusMsg.className = "status-msg ok";
+          window.location.href = `/api/download?job_id=${encodeURIComponent(jobId)}`;
+        } else if (pj.status === "error") {
+          clearInterval(poll);
+          exportBtn.disabled = false;
+          statusMsg.textContent = pj.error || "Render failed";
+          statusMsg.className = "status-msg err";
+        }
+      }, 300);
+    });
+  </script>
+</body>
+</html>
