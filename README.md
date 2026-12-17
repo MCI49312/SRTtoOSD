@@ -43,4 +43,5 @@ Optional flags:
 - `--scale 1.0`
 - `--smoothing 0.5`
 - `--battery-start 87 --battery-end 78` (or `--no-battery`)
-- `--no-manual-warning` (hides the `"Manual mode. Fly with caution"` banner above the battery)
+- `--no-manual-warning` (hides the `"Manual mode. Fly with caution"` banner)
+- `--manual-warning-pos above` (`above` or `left` of the battery icon)

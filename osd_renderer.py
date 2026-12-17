@@ -23,6 +23,7 @@ class OSDConfig:
     battery_end: Optional[float] = None
     show_manual_warning: bool = True
     manual_warning_text: str = "Manual mode. Fly with caution"
+    manual_warning_position: str = "above"  # "above" or "left"
     bottom_margin_pct: float = 4.0
     left_margin_pct: float = 2.5
     right_margin_pct: float = 2.5
@@ -205,15 +206,15 @@ def render_osd_frame(
         bat_val = config.battery_start + (end_bat - config.battery_start) * progress_ratio
 
     right_edge_x = w - (config.right_margin_pct / 100.0) * w
+    bat_w = 64 * s
     bat_h = 32 * s
+    nub_w = 5 * s
+    nub_h = 14 * s
+    bat_x = right_edge_x - bat_w - nub_w - 2 * s
     bat_y = bottom_y - bat_h - 4 * s
 
     if config.show_battery and bat_val is not None:
         bat_pct = max(0, min(100, int(round(bat_val))))
-        bat_w = 64 * s
-        nub_w = 5 * s
-        nub_h = 14 * s
-        bat_x = right_edge_x - bat_w - nub_w - 2 * s
         stroke = max(2, int(round(2.5 * s)))
         radius = int(round(5 * s))
 
@@ -241,25 +242,35 @@ def render_osd_frame(
         bty = bat_y + bat_h / 2.0 - bth / 2.0 - bb[1]
         draw.text((btx, bty), bat_str, font=font_bat, fill=white)
 
-    # 5. Optional "Manual mode. Fly with caution" banner above the battery
+    # 5. Optional "Manual mode. Fly with caution" banner (above or left of battery)
     if config.show_manual_warning and config.manual_warning_text:
         font_warn = _load_font(int(round(21 * s)), regular=True)
         warn_text = config.manual_warning_text
         wb = draw.textbbox((0, 0), warn_text, font=font_warn)
         wtw = wb[2] - wb[0]
-        wth = wb[3] - wb[1]
+        # Measure cap/x-height center using a no-descender reference so descenders don't push text up
+        cb = draw.textbbox((0, 0), "M", font=font_warn)
+        cth = cb[3] - cb[1]
 
         pad_x = 14 * s
         pad_y = 10 * s
         bar_w = max(3, int(round(4 * s)))
         bar_gap = 10 * s
-        box_w = pad_x + bar_w + bar_gap + wtw + pad_x + 12 * s
-        box_h = max(36 * s, wth + pad_y * 2)
+        box_w = pad_x + bar_w + bar_gap + wtw + pad_x
+        box_h = max(38 * s, cth + pad_y * 2)
 
-        box_x2 = right_edge_x
-        box_x1 = box_x2 - box_w
-        box_y2 = bat_y - 16 * s
-        box_y1 = box_y2 - box_h
+        pos = (config.manual_warning_position or "above").lower()
+        if pos == "left":
+            has_bat = config.show_battery and bat_val is not None
+            box_x2 = (bat_x - 20 * s) if has_bat else right_edge_x
+            box_x1 = box_x2 - box_w
+            box_y1 = bat_y + bat_h / 2.0 - box_h / 2.0
+            box_y2 = box_y1 + box_h
+        else:
+            box_x2 = right_edge_x
+            box_x1 = box_x2 - box_w
+            box_y2 = bat_y - 16 * s
+            box_y1 = box_y2 - box_h
 
         # Dark translucent background box
         draw.rounded_rectangle(
@@ -277,9 +288,9 @@ def render_osd_frame(
             radius=max(1, int(round(2 * s))),
             fill=orange,
         )
-        # Orange warning text
+        # Orange warning text centered vertically on cap height
         wtx = bar_x1 + bar_w + bar_gap - wb[0]
-        wty = box_y1 + box_h / 2.0 - wth / 2.0 - wb[1]
+        wty = box_y1 + box_h / 2.0 - cth / 2.0 - cb[1]
         draw.text((wtx, wty), warn_text, font=font_warn, fill=orange)
 
     # Create subtle drop shadow from alpha channel for readability over bright footage

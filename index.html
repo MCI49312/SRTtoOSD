@@ -324,6 +324,13 @@
           <input type="checkbox" id="showManualWarning" checked />
           Show "Manual mode. Fly with caution" Banner
         </label>
+        <div class="field">
+          <label>Warning Banner Position</label>
+          <select id="manualWarningPos">
+            <option value="above" selected>Above Battery</option>
+            <option value="left">Left of Battery</option>
+          </select>
+        </div>
         <div class="field-row" id="batteryFallbackRow">
           <div class="field">
             <label>Start Battery % (if not in SRT)</label>
@@ -407,6 +414,7 @@
         smoothing: Number(document.getElementById("smoothing").value),
         show_battery: document.getElementById("showBattery").checked,
         show_manual_warning: document.getElementById("showManualWarning").checked,
+        manual_warning_position: document.getElementById("manualWarningPos").value,
         battery_start: document.getElementById("batStart").value,
         battery_end: document.getElementById("batEnd").value,
         time_sec: Number(timeSlider.value),
@@ -488,7 +496,7 @@
       schedulePreview();
     });
 
-    ["resolution", "fps", "flightMode", "speedUnit", "scale", "smoothing", "showBattery", "showManualWarning", "batStart", "batEnd"].forEach((id) => {
+    ["resolution", "fps", "flightMode", "speedUnit", "scale", "smoothing", "showBattery", "showManualWarning", "manualWarningPos", "batStart", "batEnd"].forEach((id) => {
       document.getElementById(id).addEventListener("change", schedulePreview);
     });
 

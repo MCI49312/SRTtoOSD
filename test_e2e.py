@@ -15,8 +15,14 @@ srt = """1
 
 pts = compute_telemetry(parse_dji_srt(srt))
 strips = []
-for warn_on in (True, False):
-    cfg = OSDConfig(flight_mode="M", battery_start=87, battery_end=87, show_manual_warning=warn_on)
+for pos in ("above", "left"):
+    cfg = OSDConfig(
+        flight_mode="M",
+        battery_start=87,
+        battery_end=87,
+        show_manual_warning=True,
+        manual_warning_position=pos,
+    )
     img = render_osd_frame(pts[1], cfg)
     crop = img.crop((0, 880, 1920, 1080))
     bg = Image.new("RGBA", crop.size, (52, 74, 34, 255))

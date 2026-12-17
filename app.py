@@ -41,6 +41,7 @@ def _build_config(params: dict[str, Any]) -> OSDConfig:
         battery_start=bat_start,
         battery_end=bat_end,
         show_manual_warning=bool(params.get("show_manual_warning", True)),
+        manual_warning_position=str(params.get("manual_warning_position", "above")),
         bottom_margin_pct=float(params.get("bottom_margin_pct", 4.0)),
         left_margin_pct=float(params.get("left_margin_pct", 2.5)),
         shadow_opacity=int(params.get("shadow_opacity", 170)),
@@ -274,6 +275,7 @@ def run_cli(args: argparse.Namespace) -> int:
         battery_start=args.battery_start,
         battery_end=args.battery_end,
         show_manual_warning=not args.no_manual_warning,
+        manual_warning_position=args.manual_warning_pos,
     )
     print(f"Rendering {len(points)} SRT entries to {args.output} ({args.format})...")
     export_osd_video(
@@ -303,6 +305,7 @@ def main() -> int:
     parser.add_argument("--smoothing", type=float, default=0.5)
     parser.add_argument("--no-battery", action="store_true")
     parser.add_argument("--no-manual-warning", action="store_true")
+    parser.add_argument("--manual-warning-pos", default="above", choices=["above", "left"])
     parser.add_argument("--battery-start", type=float, default=None)
     parser.add_argument("--battery-end", type=float, default=None)
     parser.add_argument("--port", type=int, default=8765)
