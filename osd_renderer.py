@@ -21,6 +21,8 @@ class OSDConfig:
     show_battery: bool = True
     battery_start: Optional[float] = None
     battery_end: Optional[float] = None
+    show_manual_warning: bool = True
+    manual_warning_text: str = "Manual mode. Fly with caution"
     bottom_margin_pct: float = 4.0
     left_margin_pct: float = 2.5
     right_margin_pct: float = 2.5
@@ -34,9 +36,16 @@ _FONT_CANDIDATES = [
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-BoldOblique.ttf",
 ]
 
+_FONT_REGULAR_CANDIDATES = [
+    r"C:\Windows\Fonts\segoeui.ttf",
+    r"C:\Windows\Fonts\arial.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+]
 
-def _load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-    for path in _FONT_CANDIDATES:
+
+def _load_font(size: int, regular: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    candidates = _FONT_REGULAR_CANDIDATES if regular else _FONT_CANDIDATES
+    for path in candidates:
         if os.path.exists(path):
             return ImageFont.truetype(path, size=max(8, size))
     return ImageFont.load_default()
@@ -195,14 +204,16 @@ def render_osd_frame(
         end_bat = config.battery_end if config.battery_end is not None else config.battery_start
         bat_val = config.battery_start + (end_bat - config.battery_start) * progress_ratio
 
+    right_edge_x = w - (config.right_margin_pct / 100.0) * w
+    bat_h = 32 * s
+    bat_y = bottom_y - bat_h - 4 * s
+
     if config.show_battery and bat_val is not None:
         bat_pct = max(0, min(100, int(round(bat_val))))
         bat_w = 64 * s
-        bat_h = 32 * s
         nub_w = 5 * s
         nub_h = 14 * s
-        bat_x = w - (config.right_margin_pct / 100.0) * w - bat_w - nub_w - 2 * s
-        bat_y = bottom_y - bat_h - 4 * s
+        bat_x = right_edge_x - bat_w - nub_w - 2 * s
         stroke = max(2, int(round(2.5 * s)))
         radius = int(round(5 * s))
 
@@ -229,6 +240,47 @@ def render_osd_frame(
         btx = bat_x + bat_w / 2.0 - btw / 2.0 - bb[0]
         bty = bat_y + bat_h / 2.0 - bth / 2.0 - bb[1]
         draw.text((btx, bty), bat_str, font=font_bat, fill=white)
+
+    # 5. Optional "Manual mode. Fly with caution" banner above the battery
+    if config.show_manual_warning and config.manual_warning_text:
+        font_warn = _load_font(int(round(21 * s)), regular=True)
+        warn_text = config.manual_warning_text
+        wb = draw.textbbox((0, 0), warn_text, font=font_warn)
+        wtw = wb[2] - wb[0]
+        wth = wb[3] - wb[1]
+
+        pad_x = 14 * s
+        pad_y = 10 * s
+        bar_w = max(3, int(round(4 * s)))
+        bar_gap = 10 * s
+        box_w = pad_x + bar_w + bar_gap + wtw + pad_x + 12 * s
+        box_h = max(36 * s, wth + pad_y * 2)
+
+        box_x2 = right_edge_x
+        box_x1 = box_x2 - box_w
+        box_y2 = bat_y - 16 * s
+        box_y1 = box_y2 - box_h
+
+        # Dark translucent background box
+        draw.rounded_rectangle(
+            (box_x1, box_y1, box_x2, box_y2),
+            radius=max(2, int(round(5 * s))),
+            fill=(26, 28, 32, 215),
+        )
+        # Orange vertical accent bar on left
+        orange = (232, 131, 44, 255)
+        bar_x1 = box_x1 + pad_x
+        bar_y1 = box_y1 + 7 * s
+        bar_y2 = box_y2 - 7 * s
+        draw.rounded_rectangle(
+            (bar_x1, bar_y1, bar_x1 + bar_w, bar_y2),
+            radius=max(1, int(round(2 * s))),
+            fill=orange,
+        )
+        # Orange warning text
+        wtx = bar_x1 + bar_w + bar_gap - wb[0]
+        wty = box_y1 + box_h / 2.0 - wth / 2.0 - wb[1]
+        draw.text((wtx, wty), warn_text, font=font_warn, fill=orange)
 
     # Create subtle drop shadow from alpha channel for readability over bright footage
     if config.shadow_opacity > 0:
