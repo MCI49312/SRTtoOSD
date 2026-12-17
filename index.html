@@ -320,17 +320,6 @@
           <input type="checkbox" id="showBattery" checked />
           Show Drone Battery Icon
         </label>
-        <label class="checkbox-label">
-          <input type="checkbox" id="showManualWarning" checked />
-          Show "Manual mode. Fly with caution" Banner
-        </label>
-        <div class="field">
-          <label>Warning Banner Position</label>
-          <select id="manualWarningPos">
-            <option value="above" selected>Above Battery</option>
-            <option value="left">Left of Battery</option>
-          </select>
-        </div>
         <div class="field-row" id="batteryFallbackRow">
           <div class="field">
             <label>Start Battery % (if not in SRT)</label>
@@ -339,6 +328,20 @@
           <div class="field">
             <label>End Battery %</label>
             <input type="number" id="batEnd" value="78" min="0" max="100" />
+          </div>
+        </div>
+
+        <div id="manualWarningSection">
+          <label class="checkbox-label">
+            <input type="checkbox" id="showManualWarning" checked />
+            Show "Manual mode. Fly with caution" Banner
+          </label>
+          <div class="field" id="manualWarningPosRow">
+            <label>Warning Banner Position</label>
+            <select id="manualWarningPos">
+              <option value="above" selected>Above Battery</option>
+              <option value="left">Left of Battery</option>
+            </select>
           </div>
         </div>
 
@@ -399,8 +402,19 @@
     const progressLabel = document.getElementById("progressLabel");
     const progressPct = document.getElementById("progressPct");
 
+    function syncConditionalUI() {
+      const mode = document.getElementById("flightMode").value;
+      const showBat = document.getElementById("showBattery").checked;
+      const showWarn = document.getElementById("showManualWarning").checked;
+
+      document.getElementById("batteryFallbackRow").style.display = showBat ? "grid" : "none";
+      document.getElementById("manualWarningSection").style.display = mode === "M" ? "block" : "none";
+      document.getElementById("manualWarningPosRow").style.display = (mode === "M" && showWarn) ? "block" : "none";
+    }
+
     function getParams() {
       const [w, h] = document.getElementById("resolution").value.split("x").map(Number);
+      const mode = document.getElementById("flightMode").value;
       return {
         srt: currentSrt,
         filename: currentFilename,
@@ -408,12 +422,12 @@
         height: h,
         fps: Number(document.getElementById("fps").value),
         format: document.getElementById("format").value,
-        flight_mode: document.getElementById("flightMode").value,
+        flight_mode: mode,
         speed_unit: document.getElementById("speedUnit").value,
         scale: Number(document.getElementById("scale").value),
         smoothing: Number(document.getElementById("smoothing").value),
         show_battery: document.getElementById("showBattery").checked,
-        show_manual_warning: document.getElementById("showManualWarning").checked,
+        show_manual_warning: mode === "M" && document.getElementById("showManualWarning").checked,
         manual_warning_position: document.getElementById("manualWarningPos").value,
         battery_start: document.getElementById("batStart").value,
         battery_end: document.getElementById("batEnd").value,
@@ -497,8 +511,12 @@
     });
 
     ["resolution", "fps", "flightMode", "speedUnit", "scale", "smoothing", "showBattery", "showManualWarning", "manualWarningPos", "batStart", "batEnd"].forEach((id) => {
-      document.getElementById(id).addEventListener("change", schedulePreview);
+      document.getElementById(id).addEventListener("change", () => {
+        syncConditionalUI();
+        schedulePreview();
+      });
     });
+    syncConditionalUI();
 
     sampleBtn.addEventListener("click", () => {
       // Generate a realistic 8-second DJI O3/Avata style SRT sample

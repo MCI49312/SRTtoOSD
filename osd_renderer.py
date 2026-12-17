@@ -242,8 +242,8 @@ def render_osd_frame(
         bty = bat_y + bat_h / 2.0 - bth / 2.0 - bb[1]
         draw.text((btx, bty), bat_str, font=font_bat, fill=white)
 
-    # 5. Optional "Manual mode. Fly with caution" banner (above or left of battery)
-    if config.show_manual_warning and config.manual_warning_text:
+    # 5. Optional "Manual mode. Fly with caution" banner (only in M mode, above or left of battery)
+    if mode_char == "M" and config.show_manual_warning and config.manual_warning_text:
         font_warn = _load_font(int(round(21 * s)), regular=True)
         warn_text = config.manual_warning_text
         wb = draw.textbbox((0, 0), warn_text, font=font_warn)
